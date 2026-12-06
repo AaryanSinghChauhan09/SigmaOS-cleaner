@@ -1,0 +1,26 @@
+# ---
+# schema: .sigmaos-component JSON schema
+# ---
+
+[component]
+name = "sigmaos-cleaner"
+kind = "system_tool"
+version = "0.1.0"
+format = "bash"
+id = "sigmaos-cleaner"
+license = "GPL-3.0-or-later"
+description = "Safe disk cleaner — reclaimable-space report; journal/pacman/trash/thumbnail cleanup gated behind --apply."
+
+[component.metadata]
+category = "sigmaos"
+branch = "main"
+docs = "github-wiki"
+
+[contract]
+provides = ["maintenance"]
+depends_on = []
+
+[maturity]
+status = "Stable"
+test_evidence = "bash -n clean; report verified (15G trash found)"
+next_milestone = ""

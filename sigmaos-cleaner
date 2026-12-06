@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# sigmaos-cleaner — safe disk-space cleaner for SigmaOS.
+# Targets: pacman cache, journal logs, thumbnails, trash, old logs.
+# Inspired by GNOME Disks cleanup, bleachbit, and pacman-contrib paccache.
+#
+# Commands:
+#   sigmaos-cleaner              Interactive-ish report (what could be freed)
+#   sigmaos-cleaner --apply      Apply safe cleanups (journal, pacman cache keep 3)
+#   sigmaos-cleaner journal      Vacuum journal to 500M
+#   sigmaos-cleaner pacman       paccache -r (keep 3 versions)
+#   sigmaos-cleaner trash        Empty user trash
+#   sigmaos-cleaner thumbnails   Clear thumbnail cache
+#   sigmaos-cleaner all          Report only — nothing is deleted without --apply
+#   -h, --help                   Show this help
+#
+# Exit code: 0 ok, 1 usage error.
+
+set -u
+PROG="sigmaos-cleaner"
+SUDO="${SIGMAOS_SUDO:-sudo}"
+JCTL="${SIGMAOS_JCTL:-journalctl}"
+PACCACHE="${SIGMAOS_PACCACHE:-paccache}"
+
+usage() {
+    cat <<EOF
+Usage: $PROG [command] [--apply]
+
+  (none)      Report reclaimable space (safe estimate)
+  journal     Vacuum systemd journal to 500M
+  pacman      Remove old pacman package versions (keep 3)
+  trash       Empty ~/.local/share/Trash
+  thumbnails  Clear thumbnail cache (~/.cache/thumbnails)
+  all         Report all categories
+  --apply     Required with journal/pacman/all to actually delete
+  -h, --help  Show this help
+
+Nothing is deleted unless --apply is passed. Root operations use sudo.
+EOF
+}
+
+dir_size() { du -sh "$1" 2>/dev/null | awk '{print $1}'; }
+
+report() {
+    echo "== Reclaimable space report =="
+    local total_kb=0
+    # Journal (display only — size format varies, not summed into KB total)
+    if command -v "$JCTL" >/dev/null 2>&1; then
+        local jsize
+        jsize=$("$JCTL" --disk-usage 2>/dev/null | grep -oE '[0-9.]+[KMGTP]i?B?' | head -1)
+        [[ -n "$jsize" ]] && echo "  journal:    $jsize"
+    fi
+    # Pacman cache
+    if [[ -d /var/cache/pacman/pkg ]]; then
+        local psz
+        psz=$(du -sk /var/cache/pacman/pkg 2>/dev/null | awk '{print $1}')
+        echo "  pacman:     $(numfmt --to=iec $((psz*1024)) 2>/dev/null || echo "${psz}K")"
+        total_kb=$((total_kb + psz))
+    fi
+    # Trash
+    local trash="$HOME/.local/share/Trash"
+    if [[ -d "$trash" ]]; then
+        local tsz
+        tsz=$(du -sk "$trash" 2>/dev/null | awk '{print $1}')
+        echo "  trash:      $(numfmt --to=iec $((tsz*1024)) 2>/dev/null || echo "${tsz}K")"
+        total_kb=$((total_kb + tsz))
+    fi
+    # Thumbnails
+    local th="$HOME/.cache/thumbnails"
+    if [[ -d "$th" ]]; then
+        local hsz
+        hsz=$(du -sk "$th" 2>/dev/null | awk '{print $1}')
+        echo "  thumbnails: $(numfmt --to=iec $((hsz*1024)) 2>/dev/null || echo "${hsz}K")"
+        total_kb=$((total_kb + hsz))
+    fi
+    echo
+    echo "  Estimated total: $(numfmt --to=iec $((total_kb*1024)) 2>/dev/null || echo "${total_kb}K")"
+    echo "  Run with --apply to clean. Categories: journal pacman trash thumbnails"
+}
+
+need_apply() { [[ "${APPLY:-0}" == "1" ]] || { echo "$PROG: pass --apply to actually delete" >&2; return 1; }; }
+
+cmd_journal() {
+    need_apply || return 1
+    command -v "$JCTL" >/dev/null 2>&1 || { echo "$PROG: journalctl not found"; return 2; }
+    "$SUDO" "$JCTL" --vacuum-size=500M
+}
+
+cmd_pacman() {
+    need_apply || return 1
+    command -v "$PACCACHE" >/dev/null 2>&1 || { echo "$PROG: paccache not found (pacman-contrib)"; return 2; }
+    "$SUDO" "$PACCACHE" -r -k3
+}
+
+cmd_trash() {
+    need_apply || return 1
+    local trash="$HOME/.local/share/Trash"
+    [[ -d "$trash" ]] && rm -rf "$trash/files"/* "$trash/info"/* 2>/dev/null && echo "Trash emptied"
+}
+
+cmd_thumbnails() {
+    need_apply || return 1
+    local th="$HOME/.cache/thumbnails"
+    [[ -d "$th" ]] && rm -rf "$th"/* 2>/dev/null && echo "Thumbnail cache cleared"
+}
+
+APPLY=0
+ARGS=()
+for a in "$@"; do
+    case "$a" in
+        --apply) APPLY=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) ARGS+=("$a") ;;
+    esac
+done
+set -- "${ARGS[@]:-}"
+case "${1:-report}" in
+    ""|report)   report ;;
+    all)         report ;;
+    journal)     cmd_journal ;;
+    pacman)      cmd_pacman ;;
+    trash)       cmd_trash ;;
+    thumbnails)  cmd_thumbnails ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
