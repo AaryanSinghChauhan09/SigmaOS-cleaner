@@ -31,6 +31,7 @@ Usage: $PROG [command] [--apply]
   trash       Empty ~/.local/share/Trash
   thumbnails  Clear thumbnail cache (~/.cache/thumbnails)
   all         Report all categories
+  --json      Emit report as JSON
   --apply     Required with journal/pacman/all to actually delete
   -h, --help  Show this help
 
@@ -40,41 +41,63 @@ EOF
 
 dir_size() { du -sh "$1" 2>/dev/null | awk '{print $1}'; }
 
-report() {
-    echo "== Reclaimable space report =="
-    local total_kb=0
-    # Journal (display only — size format varies, not summed into KB total)
+# Convert "512M"/"1.5G"/"100K" style sizes to KB.
+to_kb() {
+    local v="${1%B}" n unit
+    n=$(echo "$v" | grep -oE '[0-9.]+' | head -1)
+    unit=$(echo "$v" | grep -oE '[KMGT]i?$' | head -1)
+    [[ -z "$n" ]] && { echo 0; return; }
+    case "$unit" in
+        K*|KiB|k*) echo "$n" | awk '{printf "%d", $1}' ;;
+        M*|MiB|m*) echo "$n" | awk '{printf "%d", $1*1024}' ;;
+        G*|GiB|g*) echo "$n" | awk '{printf "%d", $1*1024*1024}' ;;
+        T*|TiB|t*) echo "$n" | awk '{printf "%d", $1*1024*1024*1024}' ;;
+        *) echo "$n" | awk '{printf "%d", $1}' ;;
+    esac
+}
+
+# Populate J_KB P_KB T_KB H_KB (KB each; J_KB empty if journalctl absent).
+collect() {
+    J_KB=""; P_KB=0; T_KB=0; H_KB=0
     if command -v "$JCTL" >/dev/null 2>&1; then
-        local jsize
-        jsize=$("$JCTL" --disk-usage 2>/dev/null | grep -oE '[0-9.]+[KMGTP]i?B?' | head -1)
-        [[ -n "$jsize" ]] && echo "  journal:    $jsize"
+        local js
+        js=$("$JCTL" --disk-usage 2>/dev/null | grep -oE '[0-9.]+[KMGT]i?B?' | head -1)
+        [[ -n "$js" ]] && J_KB=$(to_kb "$js")
     fi
-    # Pacman cache
-    if [[ -d /var/cache/pacman/pkg ]]; then
-        local psz
-        psz=$(du -sk /var/cache/pacman/pkg 2>/dev/null | awk '{print $1}')
-        echo "  pacman:     $(numfmt --to=iec $((psz*1024)) 2>/dev/null || echo "${psz}K")"
-        total_kb=$((total_kb + psz))
-    fi
-    # Trash
-    local trash="$HOME/.local/share/Trash"
-    if [[ -d "$trash" ]]; then
-        local tsz
-        tsz=$(du -sk "$trash" 2>/dev/null | awk '{print $1}')
-        echo "  trash:      $(numfmt --to=iec $((tsz*1024)) 2>/dev/null || echo "${tsz}K")"
-        total_kb=$((total_kb + tsz))
-    fi
-    # Thumbnails
-    local th="$HOME/.cache/thumbnails"
-    if [[ -d "$th" ]]; then
-        local hsz
-        hsz=$(du -sk "$th" 2>/dev/null | awk '{print $1}')
-        echo "  thumbnails: $(numfmt --to=iec $((hsz*1024)) 2>/dev/null || echo "${hsz}K")"
-        total_kb=$((total_kb + hsz))
-    fi
+    [[ -d /var/cache/pacman/pkg ]] && P_KB=$(du -sk /var/cache/pacman/pkg 2>/dev/null | awk '{print $1}')
+    [[ -d "$HOME/.local/share/Trash" ]] && T_KB=$(du -sk "$HOME/.local/share/Trash" 2>/dev/null | awk '{print $1}')
+    [[ -d "$HOME/.cache/thumbnails" ]] && H_KB=$(du -sk "$HOME/.cache/thumbnails" 2>/dev/null | awk '{print $1}')
+}
+
+total_kb() { echo $(( ${J_KB:-0} + P_KB + T_KB + H_KB )); }
+
+human() { numfmt --to=iec $(($1*1024)) 2>/dev/null || echo "${1}K"; }
+
+report() {
+    collect
+    echo "== Reclaimable space report =="
+    [[ -n "$J_KB" ]] && echo "  journal:    $(human "$J_KB")"
+    [[ -d /var/cache/pacman/pkg ]] && echo "  pacman:     $(human "$P_KB")"
+    [[ -d "$HOME/.local/share/Trash" ]] && echo "  trash:      $(human "$T_KB")"
+    [[ -d "$HOME/.cache/thumbnails" ]] && echo "  thumbnails: $(human "$H_KB")"
     echo
-    echo "  Estimated total: $(numfmt --to=iec $((total_kb*1024)) 2>/dev/null || echo "${total_kb}K")"
+    echo "  Estimated total: $(human "$(total_kb)")"
     echo "  Run with --apply to clean. Categories: journal pacman trash thumbnails"
+}
+
+report_json() {
+    collect
+    local tk; tk=$(total_kb)
+    cat <<EOF
+{
+  "journal_kb": ${J_KB:-null},
+  "pacman_cache_kb": $P_KB,
+  "trash_kb": $T_KB,
+  "thumbnails_kb": $H_KB,
+  "total_kb": $tk,
+  "total_human": "$(human "$tk")"
+}
+EOF
 }
 
 need_apply() { [[ "${APPLY:-0}" == "1" ]] || { echo "$PROG: pass --apply to actually delete" >&2; return 1; }; }
@@ -104,18 +127,20 @@ cmd_thumbnails() {
 }
 
 APPLY=0
+JSON=0
 ARGS=()
 for a in "$@"; do
     case "$a" in
         --apply) APPLY=1 ;;
+        --json)  JSON=1 ;;
         -h|--help) usage; exit 0 ;;
         *) ARGS+=("$a") ;;
     esac
 done
 set -- "${ARGS[@]:-}"
 case "${1:-report}" in
-    ""|report)   report ;;
-    all)         report ;;
+    ""|report)   [[ "$JSON" == 1 ]] && report_json || report ;;
+    all)         [[ "$JSON" == 1 ]] && report_json || report ;;
     journal)     cmd_journal ;;
     pacman)      cmd_pacman ;;
     trash)       cmd_trash ;;
