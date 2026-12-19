@@ -1,6 +1,6 @@
 ---
 name: sigmaos-cleaner-maintenance
-description: Maintain SigmaOS-cleaner (sigmaos): Safe disk cleaner — reclaimable-space report; journal/pacman/trash/thumbnail cleanup gated behind --apply.
+description: "Maintain SigmaOS-cleaner (sigmaos): Safe disk cleaner — reclaimable-space report; journal/pacman/trash/thumbnail cleanup gated behind --apply."
 ---
 
 # SigmaOS-cleaner Maintenance & Parity Skill
