@@ -3,7 +3,7 @@ name = "sigmaos-cleaner"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Safe disk cleaner â reclaimable-space report; journal/pacman/trash/thumbnail cleanup gated behind --apply."
+description = "Safe disk cleaner — reclaimable-space report; journal/pacman/trash/thumbnail cleanup gated behind --apply."
 [[bin]]
 name = "sigmaos-cleaner"
 path = "src/main.rs"
