@@ -4,7 +4,7 @@ Safe disk cleaner — reclaimable-space report; journal/pacman/trash/thumbnail c
 
 ## Overview
 
-`SigmaOS-cleaner` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-cleaner` — Safe disk cleaner — reclaimable-space report; journal/pacman/trash/thumbnail cleanup gated behind --apply. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, tested code, and SigmaOS identity only.
 
