@@ -1,6 +1,6 @@
 ---
 name: sigmaos-debian-mint-parity
-description: Debian trixie and Linux Mint parity rules for SigmaOS-cleaner (sigmaos, Rust).
+description: Debian trixie and Linux Mint parity rules for SigmaOS-cleaner (sigmaos, Shell).
 ---
 
 # SigmaOS-cleaner — Debian & Linux Mint Parity Skill
