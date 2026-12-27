@@ -2,8 +2,8 @@
 
 - **Description:** Safe disk cleaner — reclaimable-space report; journal/pacman/trash/thumbnail cleanup gated behind --apply.
 - **Kind:** system_tool
-- **Language:** Rust · **Maturity:** Stable
-- **Implementation:** Rust crate — 1 source file(s), ~50 non-empty LOC + shell tool(s): `sigmaos-cleaner`
+- **Language:** shell · **Maturity:** Stable
+- **Implementation:** shell tool(s): `sigmaos-cleaner`
 - **Tests:** `tests/` present
 - **Provides:** `maintenance`
 
@@ -29,10 +29,6 @@ bash -n clean; report verified (15G trash found)
 ## Quick start
 
 ```sh
-(no build recipe — see AGENTS.md)
-```
-
-```sh
 ./sigmaos-cleaner --help
 ```
 
@@ -44,7 +40,8 @@ bash -n clean; report verified (15G trash found)
 ## Build & Test
 
 ```sh
-(no build recipe — see AGENTS.md)
+bash -n sigmaos-cleaner
+./sigmaos-cleaner
 ```
 
 ## Agent notes
