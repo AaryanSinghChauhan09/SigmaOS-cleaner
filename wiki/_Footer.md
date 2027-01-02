@@ -1,0 +1,1 @@
+**SigmaOS-cleaner** · [Repository](https://github.com/AaryanSinghChauhan09/SigmaOS-cleaner) · [Issues](https://github.com/AaryanSinghChauhan09/SigmaOS-cleaner/issues) · [SigmaOS Wiki](https://github.com/AaryanSinghChauhan09/SigmaOS/wiki)
